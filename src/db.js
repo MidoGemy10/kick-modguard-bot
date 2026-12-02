@@ -14,6 +14,20 @@ console.log(`[DB] SQLite path: ${dbPath}`);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
+// Keep a one-time copy of an existing database before applying additive migrations.
+const hasExistingModsTable = db.prepare(
+  "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mods'"
+).get();
+const migrationBackupPath = `${dbPath}.before-continuous-activity.bak`;
+if (hasExistingModsTable && fs.existsSync(dbPath) && !fs.existsSync(migrationBackupPath)) {
+  const checkpoint = db.pragma('wal_checkpoint(TRUNCATE)');
+  if (Array.isArray(checkpoint) && checkpoint[0]?.busy) {
+    throw new Error('Could not checkpoint SQLite before migration backup. Stop other bot instances and retry.');
+  }
+  fs.copyFileSync(dbPath, migrationBackupPath);
+  console.log(`[DB] Pre-migration backup created: ${migrationBackupPath}`);
+}
+
 db.exec(`
 CREATE TABLE IF NOT EXISTS mods (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -103,11 +117,71 @@ addColumnIfMissing('stream_state', 'panel_created_at', 'TEXT');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS mod_scores (
- mod_id INTEGER PRIMARY KEY,
- points INTEGER NOT NULL DEFAULT 0,
- active_minutes INTEGER NOT NULL DEFAULT 0,
- messages_count INTEGER NOT NULL DEFAULT 0
+  mod_id INTEGER PRIMARY KEY,
+  points INTEGER NOT NULL DEFAULT 0,
+  active_minutes INTEGER NOT NULL DEFAULT 0,
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  messages_count INTEGER NOT NULL DEFAULT 0,
+  moderation_count INTEGER NOT NULL DEFAULT 0,
+  ban_count INTEGER NOT NULL DEFAULT 0,
+  timeout_count INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY (mod_id) REFERENCES mods(id) ON DELETE CASCADE
 );
+
+-- Automatic presence sessions are separate from legacy manual shifts.
+-- Keeping the old shifts/mod_activity tables untouched preserves existing data.
+CREATE TABLE IF NOT EXISTS presence_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mod_id INTEGER NOT NULL,
+  started_at TEXT NOT NULL,
+  last_activity_at TEXT NOT NULL,
+  ended_at TEXT,
+  active_seconds INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'open',
+  close_reason TEXT,
+  FOREIGN KEY (mod_id) REFERENCES mods(id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_open_presence_session
+  ON presence_sessions(mod_id) WHERE status = 'open';
+CREATE INDEX IF NOT EXISTS idx_presence_sessions_mod_started
+  ON presence_sessions(mod_id, started_at);
+
+CREATE TABLE IF NOT EXISTS activity_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mod_id INTEGER NOT NULL,
+  session_id INTEGER,
+  event_type TEXT NOT NULL,
+  content TEXT,
+  moderation_kind TEXT,
+  target_username TEXT,
+  created_at TEXT NOT NULL,
+  credited_seconds INTEGER NOT NULL DEFAULT 0,
+  points_awarded INTEGER NOT NULL DEFAULT 0,
+  metadata_json TEXT,
+  FOREIGN KEY (mod_id) REFERENCES mods(id) ON DELETE CASCADE,
+  FOREIGN KEY (session_id) REFERENCES presence_sessions(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_activity_events_mod_created
+  ON activity_events(mod_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_activity_events_created
+  ON activity_events(created_at);
 `);
+
+// Backward-compatible migration: old active_minutes remain the starting balance.
+const scoreColumns = db.prepare('PRAGMA table_info(mod_scores)').all().map((row) => row.name);
+if (!scoreColumns.includes('active_seconds')) {
+  db.exec('ALTER TABLE mod_scores ADD COLUMN active_seconds INTEGER NOT NULL DEFAULT 0');
+  db.exec('UPDATE mod_scores SET active_seconds = active_minutes * 60');
+}
+if (!scoreColumns.includes('moderation_count')) {
+  db.exec('ALTER TABLE mod_scores ADD COLUMN moderation_count INTEGER NOT NULL DEFAULT 0');
+}
+if (!scoreColumns.includes('ban_count')) {
+  db.exec('ALTER TABLE mod_scores ADD COLUMN ban_count INTEGER NOT NULL DEFAULT 0');
+}
+if (!scoreColumns.includes('timeout_count')) {
+  db.exec('ALTER TABLE mod_scores ADD COLUMN timeout_count INTEGER NOT NULL DEFAULT 0');
+}
 
 module.exports = db;

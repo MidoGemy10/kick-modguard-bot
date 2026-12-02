@@ -26,6 +26,13 @@ function isValidActivity(content, modId) {
 
   const since = new Date(Date.now() - config.duplicateWindowMinutes * 60000).toISOString();
   const duplicate = db.prepare(`
+    SELECT id FROM activity_events
+    WHERE mod_id = ?
+      AND event_type = 'chat_message'
+      AND lower(trim(content)) = ?
+      AND created_at >= ?
+    LIMIT 1
+  `).get(modId, normalized, since) || db.prepare(`
     SELECT id FROM mod_activity
     WHERE mod_id = ?
       AND type = 'chat_message'

@@ -30,11 +30,13 @@ function getMods() {
 
   const now = Date.now();
 
-  return mods.filter(mod => {
-    if (!mod.last_activity_at) return false;
-
-    return (now - new Date(mod.last_activity_at).getTime()) <= 180000;
-  });
+  return mods
+    .filter(mod => {
+      if (!mod.last_activity_at) return false;
+      const elapsed = now - new Date(mod.last_activity_at).getTime();
+      return Number.isFinite(elapsed) && elapsed <= config.presenceActiveMinutes * 60000;
+    })
+    .sort((a, b) => new Date(b.last_activity_at) - new Date(a.last_activity_at));
 }
 
 function buildPresenceEmbed() {
@@ -46,7 +48,10 @@ function buildPresenceEmbed() {
     : 'أوفلاين 🔴';
 
   const modList = mods.length
-    ? mods.map(m => `• <@${m.discord_id}>`).join('\n')
+    ? mods.map(m => {
+        const last = Math.floor(new Date(m.last_activity_at).getTime() / 1000);
+        return `• <@${m.discord_id}> — \`${m.kick_username}\` — آخر تفاعل <t:${last}:R>`;
+      }).join('\n')
     : 'لا يوجد مودات متصلة';
 
   return new EmbedBuilder()
@@ -60,7 +65,7 @@ function buildPresenceEmbed() {
       },
       {
         name: 'المودات المتصلة 👥',
-        value: `**${mods.length}**`,
+        value: `**${mods.length}** (يُعتبر المود نشطًا لمدة ${config.presenceActiveMinutes} دقيقة بعد آخر تفاعل)`,
         inline: false
       },
       {
@@ -125,7 +130,8 @@ async function updatePresencePanel() {
 
       return {
         ok: true,
-        edited: true
+        edited: true,
+        live: Boolean(state?.is_live)
       };
     }
   }
@@ -138,7 +144,8 @@ async function updatePresencePanel() {
 
   return {
     ok: true,
-    created: true
+    created: true,
+    live: Boolean(state?.is_live)
   };
 }
 

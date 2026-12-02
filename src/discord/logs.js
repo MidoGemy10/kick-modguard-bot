@@ -73,7 +73,7 @@ async function logModerationAction({ mod = null, details = {}, content = null, r
 
   const status = resultReason
     ? `اتسجل في اللوج فقط — ${safeValue(resultReason, 'غير معروف', 500)}`
-    : 'تم تسجيله كنشاط للمود';
+    : 'تم تسجيل الإجراء في إحصائيات المود';
 
   const embed = baseEmbed(title, color)
     .addFields(

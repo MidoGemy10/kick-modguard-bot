@@ -24,22 +24,28 @@ function createWebhookServer() {
       if (!valid) return res.status(401).json({ ok: false, error: 'invalid signature' });
 
       const messageId = req.headers['kick-event-message-id'];
-      if (!shiftManager.markEventProcessed(messageId)) {
+      if (shiftManager.hasEventBeenProcessed(messageId)) {
         return res.status(200).json({ ok: true, duplicated: true });
       }
+
+      const finish = (body, status = 200) => {
+        // Mark only after successful handling. A failed request can then be retried by Kick.
+        shiftManager.markEventProcessed(messageId);
+        return res.status(status).json(body);
+      };
 
       const eventType = req.headers['kick-event-type'];
       const payload = JSON.parse(req.body.toString('utf8'));
 
       if (config.kickBroadcasterUserId && payload?.broadcaster?.user_id) {
         if (String(payload.broadcaster.user_id) !== String(config.kickBroadcasterUserId)) {
-          return res.status(200).json({ ok: true, ignored: 'different broadcaster' });
+          return finish({ ok: true, ignored: 'different broadcaster' });
         }
       }
 
       if (eventType === 'chat.message.sent') {
         const sender = payload.sender;
-        if (!sender?.user_id) return res.json({ ok: true, ignored: 'no sender' });
+        if (!sender?.user_id) return finish({ ok: true, ignored: 'no sender' });
 
         // ملاحظة: لو عايز تحسب رسائل المودات فقط لما بادج Moderator ظاهر، فعل الشرط ده.
         // حالياً بنعتمد على ربط الأدمن لليوزر، عشان بعض الأحداث/الحالات ممكن badge ما يظهرش فيها.
@@ -52,7 +58,7 @@ function createWebhookServer() {
           requireValidChat: true
         });
 
-        return res.json({ ok: true, counted: result.ok, reason: result.reason || null, moderatorBadge: hasModeratorBadge(sender) });
+        return finish({ ok: true, counted: result.ok, reason: result.reason || null, moderatorBadge: hasModeratorBadge(sender) });
       }
 
       if (eventType === 'moderation.banned') {
@@ -64,7 +70,7 @@ function createWebhookServer() {
             details,
             resultReason: 'لم يتم العثور على بيانات المود داخل حدث Kick'
           });
-          return res.json({ ok: true, logged: true, counted: false, reason: 'no moderator' });
+          return finish({ ok: true, logged: true, counted: false, reason: 'no moderator' });
         }
 
         const result = await shiftManager.recordActivityForKickUser({
@@ -86,16 +92,16 @@ function createWebhookServer() {
           });
         }
 
-        return res.json({ ok: true, logged: true, counted: result.ok, action: details.kind, reason: result.reason || null });
+        return finish({ ok: true, logged: true, counted: result.ok, action: details.kind, reason: result.reason || null });
       }
 
       if (eventType === 'livestream.status.updated') {
         await shiftManager.updateStreamState(payload);
         await presencePanel.handleStreamStatusChanged(Boolean(payload.is_live));
-        return res.json({ ok: true, live: payload.is_live });
+        return finish({ ok: true, live: payload.is_live });
       }
 
-      return res.json({ ok: true, ignored: eventType });
+      return finish({ ok: true, ignored: eventType });
     } catch (err) {
       console.error('[KICK_WEBHOOK_ERROR]', err);
       return res.status(500).json({ ok: false, error: 'server error' });

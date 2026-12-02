@@ -21,7 +21,7 @@ client.once('ready', () => {
   logs.setClient(client);
   presencePanel.setClient(client);
 
-  const updateMs = Math.max(15, config.presenceUpdateSeconds) * 1000;
+  const updateMs = Math.max(10, config.presenceUpdateSeconds) * 1000;
 
   setInterval(() => {
     presencePanel
@@ -33,11 +33,10 @@ client.once('ready', () => {
     .updatePresencePanel()
     .catch((err) => console.error('[PRESENCE_PANEL_START_ERROR]', err));
 
+  // Expire stale presence sessions; no periodic points are fabricated.
   setInterval(() => {
-    if (typeof shiftManager.processActivityCycle === 'function') {
-      shiftManager.processActivityCycle();
-    }
-  }, 180000);
+    shiftManager.closeInactivePresenceSessions();
+  }, 30000);
 
   console.log(
     `[PRESENCE] Panel update every ${config.presenceUpdateSeconds} seconds.`
