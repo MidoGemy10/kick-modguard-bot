@@ -56,7 +56,7 @@ function truncate(value, max = 900) {
 
 function reasonRequestContent(details) {
   return [
-    `[⏱️](https://discord.com/assets/0936447be3e254dd.svg) تم تسجيل إجراء **${truncate(details.actionText, 80)}** بواسطة حساب Kick الخاص بك.`,
+    `⏱️ تم تسجيل إجراء **${truncate(details.actionText, 80)}** بواسطة حساب Kick الخاص بك.`,
     `المستخدم: **${truncate(details.targetUsername, 100)}**`,
     `المدة: **${truncate(details.durationText, 100)}**`,
     '',
