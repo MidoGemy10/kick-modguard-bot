@@ -10,15 +10,33 @@ function setClient(client) {
   clientRef = client;
 }
 
-async function sendLog(embed) {
-  if (!clientRef || !config.logChannelId) return null;
+async function sendLog(embed, { required = false } = {}) {
+  const fail = (message, cause = null) => {
+    const error = cause instanceof Error ? cause : new Error(message);
+    if (cause && error.message !== message) error.message = `${message}: ${error.message}`;
+    console.error('[LOG_CHANNEL_ERROR]', error.message);
+    if (required) throw error;
+    return null;
+  };
+
+  if (!clientRef) return fail('Discord client is not initialized');
+  if (typeof clientRef.isReady === 'function' && !clientRef.isReady()) {
+    return fail('Discord client is not ready yet');
+  }
+  if (!config.logChannelId) return fail('LOG_CHANNEL_ID is missing');
+
   try {
     const channel = await clientRef.channels.fetch(config.logChannelId);
-    if (!channel) return null;
+    if (!channel) return fail(`Log channel ${config.logChannelId} was not found`);
+    if (typeof channel.isTextBased === 'function' && !channel.isTextBased()) {
+      return fail(`Log channel ${config.logChannelId} is not a text channel`);
+    }
+    if (typeof channel.send !== 'function') {
+      return fail(`Bot cannot send messages to log channel ${config.logChannelId}`);
+    }
     return await channel.send({ embeds: [embed] });
   } catch (err) {
-    console.error('[LOG_CHANNEL_ERROR]', err.message);
-    return null;
+    return fail(`Failed to send log to channel ${config.logChannelId}`, err);
   }
 }
 
@@ -97,8 +115,11 @@ async function logModerationAction({ mod = null, details = {}, content = null, r
     if (reasonField && initialReason === 'غير متوفر') reasonField.value = safeValue(resultReason);
   }
 
-  const sent = await sendLog(embed);
-  if (sent && mod?.discord_id) {
+  // A moderation webhook must not be acknowledged to Kick unless Discord accepted the log.
+  const sent = await sendLog(embed, { required: true });
+  if (!sent?.id) throw new Error('Discord did not return a message ID for the moderation log');
+  console.log(`[MODERATION_LOG_SENT] action=${details.kind || details.type || 'unknown'} target=${target} message=${sent.id}`);
+  if (mod?.discord_id) {
     const request = await moderationReasons.requestReason({
       client: clientRef,
       mod,
@@ -109,7 +130,10 @@ async function logModerationAction({ mod = null, details = {}, content = null, r
       const failedEmbed = EmbedBuilder.from(embed);
       const reasonField = failedEmbed.data.fields.find((field) => field.name === 'السبب');
       if (reasonField) reasonField.value = `تعذر طلب السبب في الخاص: ${request.reason || 'غير معروف'}`;
-      await sent.edit({ embeds: [failedEmbed] }).catch(() => null);
+      await sent.edit({ embeds: [failedEmbed] }).catch((error) => {
+        console.error('[MOD_REASON_LOG_EDIT_ERROR]', error.message);
+        return null;
+      });
     }
   }
   return sent;

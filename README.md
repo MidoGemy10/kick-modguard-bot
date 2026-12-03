@@ -111,3 +111,11 @@ npm run subscribe:kick
 - تُحفظ آخر 20 رسالة لكل مستخدم من أحداث الشات، ويُعرض آخر نص أرسله الشخص المستهدف قبل توقيت الإجراء. الرسائل القديمة قبل تثبيت هذا التحديث لن تكون متاحة بأثر رجعي.
 - عند ربط مود Kick بحساب Discord، يرسل البوت له رسالة خاصة؛ يرد عليها مباشرة بسبب الإجراء، فيُحدّث البوت حقل السبب في رسالة اللوج الأصلية. إذا كانت الرسائل الخاصة مغلقة أو المود غير مربوط بحساب Discord فلن يمكن طلب السبب تلقائيًا.
 - لتلقي رد المود في الخاص، فعّل `Message Content Intent` من Discord Developer Portal → Bot → Privileged Gateway Intents، ثم أعد تشغيل الخدمة.
+
+
+## استكشاف أخطاء لوج المودريشن
+
+- لا يتم تأكيد حدث `moderation.banned` إلى Kick إلا بعد نجاح إرسال Embed إلى `LOG_CHANNEL_ID`.
+- إذا فشل إرسال Discord، يرجع Webhook خطأ HTTP 500 ليتمكن Kick من إعادة المحاولة بدل فقدان الحدث بصمت.
+- ابحث في سجلات Northflank عن الوسوم: `[KICK_WEBHOOK_RECEIVED]` و`[MODERATION_LOG_SENT]` و`[LOG_CHANNEL_ERROR]` و`[KICK_WEBHOOK_ERROR]`.
+- تأكد أن `LOG_CHANNEL_ID` هو ID قناة نصية وأن البوت يملك View Channel وSend Messages وEmbed Links.
