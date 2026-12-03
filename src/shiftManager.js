@@ -574,6 +574,7 @@ module.exports = {
   addMod,
   removeMod,
   getModByDiscord,
+  getModByKickUserId,
   getOpenShift,
   startShiftByDiscord,
   closeShiftByDiscord,
