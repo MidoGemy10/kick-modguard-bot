@@ -126,8 +126,3 @@ npm run subscribe:kick
 ## إعداد صلاحية القنوات المؤقتة
 
 عند استخدام القنوات البديلة للمودات الذين أغلقوا الرسائل الخاصة، امنح البوت صلاحية `Manage Channels` في سيرفر `GUILD_ID`. القناة تنشأ مع منع `View Channel` عن `@everyone` والسماح فقط للمود المعني والبوت برؤيتها.
-
-
-## Kick unban monitoring
-
-Set `KICK_CHANNEL_SLUG` (or both `KICK_CHATROOM_ID` and `KICK_CHANNEL_ID`) to enable the live chat realtime listener. It listens for `App\\Events\\UserUnbannedEvent` and only logs removals that match a sanction previously captured by this bot. Expired timeouts are ignored; permanent bans are logged when manually removed. The realtime feed is unofficial and may change.

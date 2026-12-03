@@ -6,7 +6,6 @@ const logs = require('./discord/logs');
 const presencePanel = require('./discord/presencePanel');
 const shiftManager = require('./shiftManager');
 const moderationReasons = require('./discord/moderationReasons');
-const realtimeModeration = require('./kick/realtimeModeration');
 
 if (!config.discordToken) {
   console.error('DISCORD_TOKEN missing in .env');
@@ -20,7 +19,6 @@ const client = new Client({
 
 client.once('ready', () => {
   console.log(`[DISCORD] Logged in as ${client.user.tag}`);
-  realtimeModeration.startKickRealtimeMonitor().catch((err) => console.error('[KICK_CHAT_FATAL]', err));
 
   logs.setClient(client);
   presencePanel.setClient(client);

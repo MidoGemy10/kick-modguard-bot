@@ -139,22 +139,9 @@ async function logModerationAction({ mod = null, details = {}, content = null, r
   return sent;
 }
 
-async function logSanctionRemoval({ sanction, event }) {
-  const isTimeout = sanction.sanction_type === 'timeout';
-  const embed = baseEmbed(isTimeout ? '♻️ تمت إزالة Timeout قبل انتهائه' : '♻️ تم فك Ban', 0x22c55e)
-    .addFields(
-      { name: 'منفذ الإزالة', value: safeValue(event.actorUsername), inline: true },
-      { name: 'المستخدم', value: safeValue(sanction.target_username), inline: true },
-      { name: 'العقوبة السابقة', value: isTimeout ? 'Timeout' : 'Ban', inline: true },
-      { name: 'وقت الإزالة', value: formatActionTime(event.createdAt), inline: false },
-      { name: 'وقت انتهاء العقوبة الأصلي', value: sanction.expires_at ? formatActionTime(sanction.expires_at) : 'دائمة', inline: false }
-    );
-  return sendLog(embed, { required: true });
-}
-
 async function logActivity({ mod, type, content, details = null }) {
   if (!String(type || '').startsWith('moderation_')) return;
   await logModerationAction({ mod, details: details || { type, summary: content, actionText: 'مودريشن' }, content });
 }
 
-module.exports = { setClient, sendLog, baseEmbed, logShiftStart, logShiftClosed, logActivity, logModerationAction, logSanctionRemoval };
+module.exports = { setClient, sendLog, baseEmbed, logShiftStart, logShiftClosed, logActivity, logModerationAction };

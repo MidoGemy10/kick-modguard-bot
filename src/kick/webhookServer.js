@@ -6,7 +6,6 @@ const logs = require('../discord/logs');
 const { parseModerationAction } = require('../utils/moderationParser');
 const { verifyKickRequest } = require('./verifyWebhook');
 const chatMessageHistory = require('../utils/chatMessageHistory');
-const db = require('../db');
 
 function hasModeratorBadge(sender) {
   const badges = sender?.identity?.badges || [];
@@ -101,11 +100,6 @@ function createWebhookServer() {
             details,
             resultReason: 'لم يتم العثور على بيانات المود داخل حدث Kick'
           });
-          db.prepare(`INSERT INTO active_kick_sanctions
-            (target_user_id, target_username, sanction_type, moderator_user_id, moderator_username, created_at, expires_at, active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 1)`)
-            .run(details.targetUserId, details.targetUsername, details.kind, null,
-              details.moderatorUsername, details.createdAt, details.kind === 'timeout' ? details.expiresAt : null);
           return finish({ ok: true, logged: true, counted: false, reason: 'no moderator' });
         }
 
@@ -135,11 +129,6 @@ function createWebhookServer() {
           details,
           resultReason: result.ok ? null : (result.reason || 'لم يتم احتساب الإجراء كنشاط')
         });
-        db.prepare(`INSERT INTO active_kick_sanctions
-          (target_user_id, target_username, sanction_type, moderator_user_id, moderator_username, created_at, expires_at, active)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1)`)
-          .run(details.targetUserId, details.targetUsername, details.kind, details.moderatorUserId,
-            details.moderatorUsername, details.createdAt, details.kind === 'timeout' ? details.expiresAt : null);
 
         return finish({ ok: true, logged: true, counted: result.ok, action: details.kind, reason: result.reason || null });
       }
