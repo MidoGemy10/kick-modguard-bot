@@ -1,10 +1,11 @@
-const { Client, GatewayIntentBits } = require('discord.js');
+const { Client, GatewayIntentBits, Partials } = require('discord.js');
 const config = require('./config');
 const { startWebhookServer } = require('./kick/webhookServer');
 const { handleInteraction } = require('./discord/handlers');
 const logs = require('./discord/logs');
 const presencePanel = require('./discord/presencePanel');
 const shiftManager = require('./shiftManager');
+const moderationReasons = require('./discord/moderationReasons');
 
 if (!config.discordToken) {
   console.error('DISCORD_TOKEN missing in .env');
@@ -12,7 +13,8 @@ if (!config.discordToken) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent],
+  partials: [Partials.Channel]
 });
 
 client.once('ready', () => {
@@ -41,6 +43,12 @@ client.once('ready', () => {
   console.log(
     `[PRESENCE] Panel update every ${config.presenceUpdateSeconds} seconds.`
   );
+});
+
+client.on('messageCreate', (message) => {
+  moderationReasons.handleMessage(message).catch((err) => {
+    console.error('[MOD_REASON_REPLY_ERROR]', err);
+  });
 });
 
 client.on('interactionCreate', (interaction) => {

@@ -419,7 +419,10 @@ async function recordActivityForKickUser({
   const eventTime = parsedTime.toISOString();
   const result = recordPresenceEvent({ mod, type, content: normalizeMessage(storedContent), eventTime, logDetails });
 
-  await logs.logActivity({ mod, type, content: storedContent, details: logDetails });
+  // Moderation events are logged once by the webhook after target history is attached.
+  if (!String(type || '').startsWith('moderation_')) {
+    await logs.logActivity({ mod, type, content: storedContent, details: logDetails });
+  }
 
   return {
     ok: true,

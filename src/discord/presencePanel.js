@@ -85,7 +85,7 @@ function buildPresenceEmbed() {
       },
       {
         name: 'المودات المتصلة 👥',
-        value: `\u200F**${mods.length}**`,
+        value: `**${mods.length}**`,
         inline: false
       },
       {

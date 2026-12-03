@@ -166,6 +166,37 @@ CREATE INDEX IF NOT EXISTS idx_activity_events_mod_created
   ON activity_events(mod_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_activity_events_created
   ON activity_events(created_at);
+
+-- Recent chat history is used to show the target's last message in moderation logs.
+CREATE TABLE IF NOT EXISTS kick_recent_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kick_user_id TEXT NOT NULL,
+  kick_username TEXT,
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_kick_recent_messages_user_created
+  ON kick_recent_messages(kick_user_id, created_at DESC);
+
+-- Pending moderator reason replies are persisted so a restart does not lose the request.
+CREATE TABLE IF NOT EXISTS pending_moderation_reasons (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  moderator_discord_id TEXT NOT NULL,
+  target_username TEXT,
+  action_text TEXT NOT NULL,
+  duration_text TEXT,
+  action_time TEXT NOT NULL,
+  log_channel_id TEXT,
+  log_message_id TEXT,
+  dm_channel_id TEXT,
+  dm_prompt_message_id TEXT UNIQUE,
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  answered_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_pending_moderation_user_status
+  ON pending_moderation_reasons(moderator_discord_id, status);
 `);
 
 // Backward-compatible migration: old active_minutes remain the starting balance.

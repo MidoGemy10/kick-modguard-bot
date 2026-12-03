@@ -5,6 +5,7 @@ const presencePanel = require('../discord/presencePanel');
 const logs = require('../discord/logs');
 const { parseModerationAction } = require('../utils/moderationParser');
 const { verifyKickRequest } = require('./verifyWebhook');
+const chatMessageHistory = require('../utils/chatMessageHistory');
 
 function hasModeratorBadge(sender) {
   const badges = sender?.identity?.badges || [];
@@ -46,6 +47,13 @@ function createWebhookServer() {
       if (eventType === 'chat.message.sent') {
         const sender = payload.sender;
         if (!sender?.user_id) return finish({ ok: true, ignored: 'no sender' });
+        // Save recent messages for all chatters so a later moderation log can show the target's last message.
+        chatMessageHistory.storeChatMessage({
+          kickUserId: sender.user_id,
+          kickUsername: sender.username,
+          content: payload.content,
+          createdAt: payload.created_at
+        });
 
         // ملاحظة: لو عايز تحسب رسائل المودات فقط لما بادج Moderator ظاهر، فعل الشرط ده.
         // حالياً بنعتمد على ربط الأدمن لليوزر، عشان بعض الأحداث/الحالات ممكن badge ما يظهرش فيها.
@@ -63,6 +71,11 @@ function createWebhookServer() {
 
       if (eventType === 'moderation.banned') {
         const details = parseModerationAction(payload);
+        details.lastMessage = chatMessageHistory.getLastMessageBefore({
+          kickUserId: details.targetUserId,
+          kickUsername: details.targetUsername,
+          before: details.createdAt
+        })?.content || null;
 
         if (!details.moderatorUserId) {
           await logs.logModerationAction({
@@ -73,6 +86,7 @@ function createWebhookServer() {
           return finish({ ok: true, logged: true, counted: false, reason: 'no moderator' });
         }
 
+        const linkedMod = shiftManager.getModByKickUserId(details.moderatorUserId);
         const result = await shiftManager.recordActivityForKickUser({
           kickUserId: details.moderatorUserId,
           kickUsername: details.moderatorUsername,
@@ -84,13 +98,11 @@ function createWebhookServer() {
         });
 
         // لو المود مش متضاف/مش مربوط في النظام، برضه ابعت الإجراء في LOG_CHANNEL عشان مفيش أكشن يضيع.
-        if (!result.ok) {
-          await logs.logModerationAction({
-            mod: null,
-            details,
-            resultReason: result.reason || 'لم يتم احتساب الإجراء كنشاط'
-          });
-        }
+        await logs.logModerationAction({
+          mod: result.ok ? result.mod : (linkedMod || null),
+          details,
+          resultReason: result.ok ? null : (result.reason || 'لم يتم احتساب الإجراء كنشاط')
+        });
 
         return finish({ ok: true, logged: true, counted: result.ok, action: details.kind, reason: result.reason || null });
       }
