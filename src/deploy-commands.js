@@ -26,12 +26,26 @@ const commands = [
         { name: 'اليوم', value: 'today' },
         { name: 'آخر 7 أيام', value: 'week' },
         { name: 'آخر 30 يوم', value: 'month' },
+        { name: 'آخر عدد ساعات (مخصص)', value: 'hours' },
         { name: 'منذ بداية التسجيل', value: 'all' }
-      )),
+      ))
+    .addIntegerOption((option) => option
+      .setName('عدد_الساعات')
+      .setDescription('عدد الساعات السابقة المطلوبة (من 1 إلى 8760)')
+      .setMinValue(1)
+      .setMaxValue(8760)
+      .setRequired(false)),
   new SlashCommandBuilder()
     .setName('تقرير-يومي')
     .setDescription('تقرير يوم محدد حسب المنطقة الزمنية المضبوطة')
     .addStringOption((option) => option.setName('التاريخ').setDescription('التاريخ بصيغة YYYY-MM-DD').setRequired(false)),
+  new SlashCommandBuilder()
+    .setName('سجل-يوم')
+    .setDescription('عرض سجل أحداث المودات في يوم محدد')
+    .addStringOption((option) => option
+      .setName('التاريخ')
+      .setDescription('التاريخ بصيغة YYYY-MM-DD')
+      .setRequired(true)),
   new SlashCommandBuilder()
     .setName('لوحة-المودات')
     .setDescription('إرسال أو تحديث لوحة حضور المودات')

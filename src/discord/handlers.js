@@ -52,6 +52,70 @@ function makeReportEmbeds(title, rows) {
     .setTimestamp());
 }
 
+function formatEventTime(value) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: config.reportTimeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  }).format(new Date(value));
+}
+
+function safeJson(value) {
+  try { return value ? JSON.parse(value) : {}; } catch { return {}; }
+}
+
+function truncate(value, max = 500) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function makeDailyLogEmbeds(report) {
+  const { events, totals, date } = report;
+  const summary = `**عدد الأحداث:** ${events.length}\n` +
+    `**رسائل المودات:** ${totals.messages} | **بان:** ${totals.bans} | **تايم أوت:** ${totals.timeouts}\n` +
+    `**النشاط المسجل:** ${formatDuration(Math.floor(totals.activeSeconds / 60))} | **النقاط:** ${totals.points}`;
+
+  if (!events.length) {
+    return [new EmbedBuilder().setTitle(`📚 سجل المودات — ${date}`).setColor(0x64748b)
+      .setDescription(`${summary}\n\nلا توجد أحداث مسجلة في هذا اليوم.`)
+      .setFooter({ text: `التوقيت: ${config.reportTimeZone}` })];
+  }
+
+  const lines = events.map((event) => {
+    const meta = safeJson(event.metadata_json);
+    const who = `<@${event.discord_id}> — \`${event.kick_username}\``;
+    const time = formatEventTime(event.created_at);
+    if (event.moderation_kind) {
+      const action = event.moderation_kind === 'ban' ? 'بان' : 'تايم أوت';
+      const target = event.target_username || meta.targetUsername || 'غير معروف';
+      const duration = meta.durationText ? ` | المدة: ${truncate(meta.durationText, 80)}` : '';
+      const reason = meta.reason && meta.reason !== 'غير مذكور' ? `\nالسبب: ${truncate(meta.reason, 250)}` : '';
+      const lastMessage = meta.lastMessage ? `\nآخر رسالة: ${truncate(meta.lastMessage, 250)}` : '';
+      return `**${time}** — ${who}\nإجراء: **${action}** على **${truncate(target, 80)}**${duration}${reason}${lastMessage}`;
+    }
+    const message = truncate(event.content || 'رسالة بدون نص', 350);
+    const credited = Number(event.credited_seconds || 0);
+    const points = Number(event.points_awarded || 0);
+    return `**${time}** — ${who}\nرسالة: ${message}\nالنشاط المحتسب: ${credited} ثانية | النقاط: ${points}`;
+  });
+
+  const pages = [];
+  let chunk = summary;
+  for (const line of lines) {
+    const candidate = `${chunk}\n\n${line}`;
+    if (candidate.length > 3800 && chunk) {
+      pages.push(chunk);
+      chunk = line;
+    } else {
+      chunk = candidate;
+    }
+  }
+  if (chunk) pages.push(chunk);
+  return pages.map((description, index) => new EmbedBuilder()
+    .setTitle(pages.length > 1 ? `📚 سجل المودات — ${date} (${index + 1}/${pages.length})` : `📚 سجل المودات — ${date}`)
+    .setColor(0x0ea5e9)
+    .setDescription(description)
+    .setFooter({ text: `الأحداث مرتبة زمنيًا | التوقيت: ${config.reportTimeZone}` }));
+}
+
 async function sendPagedReports(interaction, embeds, ephemeral = false) {
   await interaction.reply({ embeds: embeds.slice(0, 10), ephemeral });
   for (let index = 10; index < embeds.length; index += 10) {
@@ -117,8 +181,17 @@ async function handleInteraction(interaction) {
   if (name === 'تقرير-المودات') {
     if (!(await requireAdmin(interaction))) return;
     const period = interaction.options.getString('الفترة') || 'today';
-    const rows = shiftManager.getReport(period);
-    const title = period === 'week' ? 'آخر 7 أيام' : period === 'month' ? 'آخر 30 يوم' : period === 'all' ? 'منذ بداية التسجيل' : 'اليوم';
+    const hours = interaction.options.getInteger('عدد_الساعات');
+    if (period === 'hours' && !hours) {
+      return interaction.reply({ content: '❌ عند اختيار فترة آخر عدد ساعات، لازم تدخل عدد الساعات من 1 إلى 8760.', ephemeral: true });
+    }
+    let rows;
+    try {
+      rows = shiftManager.getReport(period, hours);
+    } catch (error) {
+      return interaction.reply({ content: `❌ ${error.message}`, ephemeral: true });
+    }
+    const title = period === 'week' ? 'آخر 7 أيام' : period === 'month' ? 'آخر 30 يوم' : period === 'all' ? 'منذ بداية التسجيل' : period === 'hours' ? `آخر ${hours} ساعة` : 'اليوم';
     return sendPagedReports(interaction, makeReportEmbeds(`📊 تقرير المودات — ${title}`, rows), false);
   }
 
@@ -132,6 +205,18 @@ async function handleInteraction(interaction) {
       return interaction.reply({ content: `❌ ${error.message}`, ephemeral: true });
     }
     return sendPagedReports(interaction, makeReportEmbeds(`📅 التقرير اليومي — ${report.date}`, report.rows), false);
+  }
+
+  if (name === 'سجل-يوم') {
+    if (!(await requireAdmin(interaction))) return;
+    const date = interaction.options.getString('التاريخ', true);
+    let report;
+    try {
+      report = shiftManager.getDailyActivityLog(date);
+    } catch (error) {
+      return interaction.reply({ content: `❌ ${error.message}`, ephemeral: true });
+    }
+    return sendPagedReports(interaction, makeDailyLogEmbeds(report), false);
   }
 
   if (name === 'لوحة-المودات') {

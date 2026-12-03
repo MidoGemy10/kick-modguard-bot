@@ -495,7 +495,7 @@ function reportQuery(since, until) {
   `).all(...args);
 }
 
-function getReport(period = 'today') {
+function getReport(period = 'today', hours = null) {
   if (period === 'all') {
     return db.prepare(`
       SELECT
@@ -525,7 +525,13 @@ function getReport(period = 'today') {
   }
 
   let since;
-  if (period === 'week') {
+  if (period === 'hours') {
+    const parsedHours = Number(hours);
+    if (!Number.isInteger(parsedHours) || parsedHours < 1 || parsedHours > 8760) {
+      throw new Error('عدد الساعات يجب أن يكون رقمًا صحيحًا من 1 إلى 8760.');
+    }
+    since = new Date(Date.now() - parsedHours * 60 * 60 * 1000).toISOString();
+  } else if (period === 'week') {
     since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   } else if (period === 'month') {
     since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -542,6 +548,31 @@ function getDailyReport(dateString = localDateString()) {
     ...range,
     rows: reportQuery(range.start, range.end)
   };
+}
+
+function getDailyActivityLog(dateString = localDateString()) {
+  const range = dateRangeForLocalDay(dateString);
+  const events = db.prepare(`
+    SELECT
+      e.id, e.event_type, e.content, e.moderation_kind, e.target_username,
+      e.created_at, e.credited_seconds, e.points_awarded, e.metadata_json,
+      m.discord_id, m.kick_username
+    FROM activity_events e
+    INNER JOIN mods m ON m.id = e.mod_id
+    WHERE e.created_at >= ? AND e.created_at < ?
+    ORDER BY e.created_at ASC, e.id ASC
+  `).all(range.start, range.end);
+
+  const totals = events.reduce((acc, event) => {
+    acc.activeSeconds += Number(event.credited_seconds || 0);
+    acc.points += Number(event.points_awarded || 0);
+    if (event.event_type === 'chat_message') acc.messages += 1;
+    if (event.moderation_kind === 'ban') acc.bans += 1;
+    if (event.moderation_kind === 'timeout') acc.timeouts += 1;
+    return acc;
+  }, { activeSeconds: 0, points: 0, messages: 0, bans: 0, timeouts: 0 });
+
+  return { date: dateString, ...range, events, totals };
 }
 
 function getModStatus(discordId) {
@@ -586,6 +617,7 @@ module.exports = {
   markEventProcessed,
   getReport,
   getDailyReport,
+  getDailyActivityLog,
   getModStatus,
   isStreamLive,
   closeInactivePresenceSessions,
