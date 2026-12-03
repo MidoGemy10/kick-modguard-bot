@@ -2,47 +2,42 @@ const db = require('../db');
 const config = require('../config');
 
 function normalizeMessage(content = '') {
-  return String(content)
-    .replace(/\[emote:[^\]]+\]/g, '')
-    .replace(/\s+/g, ' ')
+  // Keep letters, punctuation, symbols, emoji and Kick emote markers.
+  // Only normalize whitespace and letter case for duplicate detection.
+  return String(content == null ? '' : content)
+    .replace(/\s+/gu, ' ')
     .trim()
     .toLowerCase();
 }
 
-function stripEmojiAndSymbols(text) {
-  return text
-    .replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, '')
-    .replace(/[\p{P}\p{S}\s]/gu, '')
-    .trim();
-}
-
 function isValidActivity(content, modId) {
   const normalized = normalizeMessage(content);
-  const meaningful = stripEmojiAndSymbols(normalized);
 
-  if (meaningful.length < config.minMessageLength) {
-    return { ok: false, reason: 'رسالة قصيرة أو إيموجي فقط' };
+  // Any non-whitespace character is a valid interaction, including a single
+  // letter, punctuation mark, symbol, emoji, or emote marker.
+  if (!normalized) {
+    return { ok: false, reason: 'الرسالة فارغة' };
   }
 
   const since = new Date(Date.now() - config.duplicateWindowMinutes * 60000).toISOString();
-  const duplicate = db.prepare(`
-    SELECT id FROM activity_events
+  const recentEvents = db.prepare(`
+    SELECT content FROM activity_events
     WHERE mod_id = ?
       AND event_type = 'chat_message'
-      AND lower(trim(content)) = ?
       AND created_at >= ?
-    LIMIT 1
-  `).get(modId, normalized, since) || db.prepare(`
-    SELECT id FROM mod_activity
+  `).all(modId, since);
+  const recentLegacy = db.prepare(`
+    SELECT content FROM mod_activity
     WHERE mod_id = ?
       AND type = 'chat_message'
-      AND lower(trim(content)) = ?
       AND created_at >= ?
-    LIMIT 1
-  `).get(modId, normalized, since);
+  `).all(modId, since);
+
+  const duplicate = [...recentEvents, ...recentLegacy]
+    .some((row) => normalizeMessage(row.content || '') === normalized);
 
   if (duplicate) {
-    return { ok: false, reason: 'رسالة مكررة' };
+    return { ok: false, reason: 'رسالة مكررة خلال آخر 10 دقائق' };
   }
 
   return { ok: true, normalized };
