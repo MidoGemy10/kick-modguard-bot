@@ -12,18 +12,6 @@ function streamState() {
   return db.prepare('SELECT * FROM stream_state WHERE id = 1').get();
 }
 
-function formatLastActivityTime(value) {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return 'وقت غير معروف';
-
-  return new Intl.DateTimeFormat('ar-EG', {
-    timeZone: config.reportTimeZone || 'Africa/Cairo',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  }).format(date);
-}
-
 function getMods() {
   const state = streamState();
 
@@ -51,6 +39,20 @@ function getMods() {
     .sort((a, b) => new Date(b.last_activity_at) - new Date(a.last_activity_at));
 }
 
+function formatEnglishRelativeTime(dateValue) {
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(dateValue).getTime()) / 1000));
+  if (elapsedSeconds < 5) return 'just now';
+
+  const formatter = new Intl.RelativeTimeFormat('en', {
+    numeric: 'always',
+    style: 'long'
+  });
+
+  if (elapsedSeconds < 60) return formatter.format(-elapsedSeconds, 'second');
+  if (elapsedSeconds < 3600) return formatter.format(-Math.floor(elapsedSeconds / 60), 'minute');
+  return formatter.format(-Math.floor(elapsedSeconds / 3600), 'hour');
+}
+
 function buildPresenceEmbed() {
   const state = streamState();
   const mods = getMods();
@@ -61,8 +63,8 @@ function buildPresenceEmbed() {
 
   const modList = mods.length
     ? mods.map(m => {
-        const lastActivityTime = formatLastActivityTime(m.last_activity_at);
-        return `• <@${m.discord_id}> — \`${m.kick_username}\` — آخر تفاعل: **${lastActivityTime}**`;
+        const last = formatEnglishRelativeTime(m.last_activity_at);
+        return `• <@${m.discord_id}> — \`${m.kick_username}\` — آخر تفاعل: ${last}`;
       }).join('\n')
     : 'لا يوجد مودات متصلة';
 
