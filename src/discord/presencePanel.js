@@ -12,6 +12,18 @@ function streamState() {
   return db.prepare('SELECT * FROM stream_state WHERE id = 1').get();
 }
 
+function formatLastActivityTime(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'وقت غير معروف';
+
+  return new Intl.DateTimeFormat('ar-EG', {
+    timeZone: config.reportTimeZone || 'Africa/Cairo',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  }).format(date);
+}
+
 function getMods() {
   const state = streamState();
 
@@ -49,8 +61,8 @@ function buildPresenceEmbed() {
 
   const modList = mods.length
     ? mods.map(m => {
-        const last = Math.floor(new Date(m.last_activity_at).getTime() / 1000);
-        return `• <@${m.discord_id}> — \`${m.kick_username}\` — آخر تفاعل <t:${last}:R>`;
+        const lastActivityTime = formatLastActivityTime(m.last_activity_at);
+        return `• <@${m.discord_id}> — \`${m.kick_username}\` — آخر تفاعل: **${lastActivityTime}**`;
       }).join('\n')
     : 'لا يوجد مودات متصلة';
 
@@ -65,7 +77,7 @@ function buildPresenceEmbed() {
       },
       {
         name: 'المودات المتصلة 👥',
-        value: `**${mods.length}** (يُعتبر المود نشطًا لمدة ${config.presenceActiveMinutes} دقيقة بعد آخر تفاعل)`,
+        value: `**${mods.length}**`,
         inline: false
       },
       {
