@@ -193,11 +193,21 @@ CREATE TABLE IF NOT EXISTS pending_moderation_reasons (
   reason TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  answered_at TEXT
+  answered_at TEXT,
+  request_mode TEXT,
+  private_channel_id TEXT,
+  private_message_id TEXT,
+  expires_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pending_moderation_user_status
   ON pending_moderation_reasons(moderator_discord_id, status);
 `);
+
+// Additive migration for button/modal-based reason collection and temporary private channels.
+addColumnIfMissing('pending_moderation_reasons', 'request_mode', 'TEXT');
+addColumnIfMissing('pending_moderation_reasons', 'private_channel_id', 'TEXT');
+addColumnIfMissing('pending_moderation_reasons', 'private_message_id', 'TEXT');
+addColumnIfMissing('pending_moderation_reasons', 'expires_at', 'TEXT');
 
 // Backward-compatible migration: old active_minutes remain the starting balance.
 const scoreColumns = db.prepare('PRAGMA table_info(mod_scores)').all().map((row) => row.name);

@@ -16,6 +16,8 @@ module.exports = {
   guildId: process.env.GUILD_ID,
   logChannelId: process.env.LOG_CHANNEL_ID,
   adminRoleId: process.env.ADMIN_ROLE_ID || null,
+  moderationReasonCategoryId: process.env.MODERATION_REASON_CHANNEL_CATEGORY_ID || null,
+  moderationReasonChannelTimeoutMinutes: Math.max(5, Math.min(1440, int(process.env.MODERATION_REASON_CHANNEL_TIMEOUT_MINUTES, 30))),
 
   port: int(process.env.PORT, 3000),
   publicUrl: process.env.PUBLIC_URL,

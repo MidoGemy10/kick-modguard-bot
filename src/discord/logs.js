@@ -47,7 +47,7 @@ function baseEmbed(title, color = 0x2b2d31) {
 function formatActionTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'غير متاح';
-  return new Intl.DateTimeFormat('ar-EG', {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: config.reportTimeZone || 'Africa/Cairo',
     year: 'numeric', month: 'long', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
@@ -97,7 +97,7 @@ async function logModerationAction({ mod = null, details = {}, content = null, r
     : 'لا توجد رسالة محفوظة قبل الإجراء';
   const initialReason = details.reason && details.reason !== 'غير مذكور'
     ? safeValue(details.reason)
-    : (mod?.discord_id ? 'بانتظار رد المود في الخاص…' : 'غير متوفر');
+    : (mod?.discord_id ? 'بانتظار تسجيل السبب من المود…' : 'غير متوفر');
 
   const embed = baseEmbed(title, color).addFields(
     { name: 'مود Discord', value: moderatorDiscord, inline: true },
@@ -126,10 +126,10 @@ async function logModerationAction({ mod = null, details = {}, content = null, r
       details: { ...details, actionText: details.actionText || (isTimeout ? 'تايم أوت' : 'بان'), durationText: duration, createdAt: actionTime },
       logMessage: { id: sent.id, channelId: sent.channelId }
     });
-    if (!request.requested && initialReason === 'بانتظار رد المود في الخاص…') {
+    if (!request.requested && initialReason === 'بانتظار تسجيل السبب من المود…') {
       const failedEmbed = EmbedBuilder.from(embed);
       const reasonField = failedEmbed.data.fields.find((field) => field.name === 'السبب');
-      if (reasonField) reasonField.value = `تعذر طلب السبب في الخاص: ${request.reason || 'غير معروف'}`;
+      if (reasonField) reasonField.value = `تعذر إرسال طلب السبب أو إنشاء القناة البديلة: ${request.reason || 'غير معروف'}`;
       await sent.edit({ embeds: [failedEmbed] }).catch((error) => {
         console.error('[MOD_REASON_LOG_EDIT_ERROR]', error.message);
         return null;

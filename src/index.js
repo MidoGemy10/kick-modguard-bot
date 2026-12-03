@@ -51,8 +51,12 @@ client.on('messageCreate', (message) => {
   });
 });
 
-client.on('interactionCreate', (interaction) => {
-  handleInteraction(interaction).catch(async (err) => {
+client.on('interactionCreate', async (interaction) => {
+  try {
+    const handledReasonInteraction = await moderationReasons.handleInteraction(interaction);
+    if (handledReasonInteraction) return;
+    await handleInteraction(interaction);
+  } catch (err) {
     console.error('[INTERACTION_ERROR]', err);
 
     const msg = {
@@ -65,7 +69,18 @@ client.on('interactionCreate', (interaction) => {
     } else {
       await interaction.reply(msg).catch(() => null);
     }
+  }
+});
+
+client.once('ready', () => {
+  moderationReasons.cleanupExpired(client).catch((err) => {
+    console.error('[MOD_REASON_CLEANUP_START_ERROR]', err);
   });
+  setInterval(() => {
+    moderationReasons.cleanupExpired(client).catch((err) => {
+      console.error('[MOD_REASON_CLEANUP_ERROR]', err);
+    });
+  }, 60_000);
 });
 
 startWebhookServer();
