@@ -24,6 +24,9 @@ module.exports = {
   databasePath: process.env.DATABASE_PATH || 'modguard.sqlite',
 
   kickBroadcasterUserId: process.env.KICK_BROADCASTER_USER_ID,
+  kickChannelSlug: process.env.KICK_CHANNEL_SLUG || '',
+  kickChatroomId: process.env.KICK_CHATROOM_ID || '',
+  kickChannelId: process.env.KICK_CHANNEL_ID || '',
   kickAccessToken: process.env.KICK_APP_ACCESS_TOKEN,
   kickVerifySignature: bool(process.env.KICK_VERIFY_SIGNATURE, true),
 

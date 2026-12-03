@@ -40,6 +40,21 @@ CREATE TABLE IF NOT EXISTS mods (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS active_kick_sanctions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_user_id TEXT,
+  target_username TEXT NOT NULL COLLATE NOCASE,
+  sanction_type TEXT NOT NULL CHECK (sanction_type IN ('timeout','ban')),
+  moderator_user_id TEXT,
+  moderator_username TEXT,
+  created_at TEXT NOT NULL,
+  expires_at TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  removed_at TEXT,
+  removal_event_id TEXT UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_active_sanctions_target ON active_kick_sanctions(target_user_id, target_username, active);
+
 CREATE TABLE IF NOT EXISTS stream_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   is_live INTEGER NOT NULL DEFAULT 0,
