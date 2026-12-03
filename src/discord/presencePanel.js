@@ -39,18 +39,25 @@ function getMods() {
     .sort((a, b) => new Date(b.last_activity_at) - new Date(a.last_activity_at));
 }
 
-function formatEnglishRelativeTime(dateValue) {
-  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(dateValue).getTime()) / 1000));
-  if (elapsedSeconds < 5) return 'just now';
+function formatArabicRelativeTime(timestamp) {
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(timestamp).getTime()) / 1000));
 
-  const formatter = new Intl.RelativeTimeFormat('en', {
-    numeric: 'always',
-    style: 'long'
-  });
+  if (elapsedSeconds < 5) return 'منذ لحظات';
 
-  if (elapsedSeconds < 60) return formatter.format(-elapsedSeconds, 'second');
-  if (elapsedSeconds < 3600) return formatter.format(-Math.floor(elapsedSeconds / 60), 'minute');
-  return formatter.format(-Math.floor(elapsedSeconds / 3600), 'hour');
+  const units = [
+    { limit: 60, size: 1, singular: 'ثانية', dual: 'ثانيتين', plural: 'ثوانٍ', many: 'ثانية' },
+    { limit: 3600, size: 60, singular: 'دقيقة', dual: 'دقيقتين', plural: 'دقائق', many: 'دقيقة' },
+    { limit: 86400, size: 3600, singular: 'ساعة', dual: 'ساعتين', plural: 'ساعات', many: 'ساعة' },
+    { limit: Infinity, size: 86400, singular: 'يوم', dual: 'يومين', plural: 'أيام', many: 'يومًا' }
+  ];
+
+  const unit = units.find(item => elapsedSeconds < item.limit) || units[units.length - 1];
+  const amount = Math.max(1, Math.floor(elapsedSeconds / unit.size));
+
+  if (amount === 1) return `منذ ${unit.singular}`;
+  if (amount === 2) return `منذ ${unit.dual}`;
+  if (amount >= 3 && amount <= 10) return `منذ ${amount} ${unit.plural}`;
+  return `منذ ${amount} ${unit.many}`;
 }
 
 function buildPresenceEmbed() {
@@ -63,8 +70,7 @@ function buildPresenceEmbed() {
 
   const modList = mods.length
     ? mods.map(m => {
-        const last = formatEnglishRelativeTime(m.last_activity_at);
-        return `• <@${m.discord_id}> — \`${m.kick_username}\` — آخر تفاعل: ${last}`;
+        return `• <@${m.discord_id}> — \`${m.kick_username}\` — آخر تفاعل ${formatArabicRelativeTime(m.last_activity_at)}`;
       }).join('\n')
     : 'لا يوجد مودات متصلة';
 
